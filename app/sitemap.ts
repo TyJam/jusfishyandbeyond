@@ -1,32 +1,54 @@
-import { MetadataRoute } from 'next'
-import { client } from '@/lib/sanity'
 
-export const dynamic = 'force-static'
+import type { MetadataRoute } from "next";
+import { client } from "@/lib/sanity";
+
+// Regenerate the sitemap every hour.
+export const revalidate = 3600;
+
+interface SitemapPost {
+  slug: string;
+  updatedAt: string;
+}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // 1. LOCK THE BASE URL TO HTTPS (This fixes the redirect error)
-  const baseUrl = 'https://www.jusfishyandbeyond.com'
+  const baseUrl = "https://www.jusfishyandbeyond.com";
 
-  // 2. FETCH YOUR DYNAMIC STORIES
-  const posts = await client.fetch(`*[_type == "post"]{ "slug": slug.current }`)
-  
-  const blogUrls = posts.map((post: any) => ({
+  // 1. CORE WEBSITE PAGES
+  const corePages: MetadataRoute.Sitemap = [
+    { url: `${baseUrl}/` },
+    { url: `${baseUrl}/menu` },
+    { url: `${baseUrl}/gallery` },
+    { url: `${baseUrl}/catering` },
+    { url: `${baseUrl}/about` },
+    { url: `${baseUrl}/contact` },
+    { url: `${baseUrl}/bar` },
+    { url: `${baseUrl}/stories` },
+  ];
+
+  // 2. FETCH PUBLISHED SANITY ARTICLES
+  const posts = await client.fetch<SitemapPost[]>(
+    `*[
+      _type == "post" &&
+      defined(slug.current) &&
+      slug.current != "" &&
+      !(_id in path("drafts.**"))
+    ] {
+      "slug": slug.current,
+      "updatedAt": _updatedAt
+    }`,
+    {},
+    {
+      perspective: "published",
+      next: { revalidate: 3600 },
+    }
+  );
+
+  // 3. GENERATE DYNAMIC ARTICLE URLS
+  const blogUrls: MetadataRoute.Sitemap = posts.map((post) => ({
     url: `${baseUrl}/stories/${post.slug}`,
-    lastModified: new Date(),
-    changeFrequency: 'weekly' as const,
-    priority: 0.7,
-  }))
+    lastModified: new Date(post.updatedAt),
+  }));
 
-  // 3. DEFINE THE CORE PAGES
-  const corePages = [
-    { url: baseUrl, lastModified: new Date(), changeFrequency: 'daily' as const, priority: 1 },
-    { url: `${baseUrl}/menu`, lastModified: new Date(), changeFrequency: 'daily' as const, priority: 0.9 },
-    { url: `${baseUrl}/gallery`, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 0.8 },
-    { url: `${baseUrl}/catering`, lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.8 },
-    { url: `${baseUrl}/about`, lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.5 },
-    { url: `${baseUrl}/contact`, lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.5 },
-    { url: `${baseUrl}/bar`, lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.5 },
-  ]
-
-  return [...corePages, ...blogUrls]
+  // 4. COMBINE CORE PAGES AND ARTICLES
+  return [...corePages, ...blogUrls];
 }
