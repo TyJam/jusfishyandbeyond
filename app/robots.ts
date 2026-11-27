@@ -1,18 +1,16 @@
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
-      userAgent: '*',
-      allow: '/',
-     disallow: [
-        '/_next/',       // Blocks those .js chunks from the report
-        '/api/',         // Blocks your Resend/Deployment routes
-        '/admin/',       // Blocks your private dashboard
-        '/studio/',      // Blocks your Sanity editor
-        '/*.json$',      // Blocks metadata files
-      ], 
+      userAgent: "*",
+      allow: "/",
+      disallow: [
+        "/api/",
+        "/admin/",
+        "/studio/",
+      ],
     },
-    sitemap: 'https://www.jusfishyandbeyond.com/sitemap.xml',
-  }
+    sitemap: "https://www.jusfishyandbeyond.com/sitemap.xml",
+  };
 }
